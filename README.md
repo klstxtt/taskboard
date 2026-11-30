@@ -17,7 +17,9 @@ course: later sessions add CI/CD, security scans and a database.
 git clone <repo-url> taskboard
 cd taskboard
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate        # Linux / macOS
+source .venv/Scripts/activate    # Windows (Git Bash)
+.venv\Scripts\activate           # Windows (cmd / PowerShell)
 pip install -r requirements.txt
 ```
 
