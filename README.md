@@ -1,5 +1,7 @@
 # TaskBoard
 
+![CI](https://github.com/klstxtt/taskboard/actions/workflows/ci.yml/badge.svg)
+
 ## Purpose
 
 TaskBoard is a small task-management REST API built with FastAPI. Version 0.1 exposes
