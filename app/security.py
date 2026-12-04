@@ -1,0 +1,29 @@
+"""API key authentication for TaskBoard (requirement SR-1)."""
+
+import os
+import secrets
+
+from fastapi import Header, HTTPException
+
+API_KEY_ENV = "TASKBOARD_API_KEY"
+
+
+def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
+    """FastAPI dependency: reject the request unless it carries the right key."""
+    expected = os.environ.get(API_KEY_ENV)
+
+    # Fail closed: a server without a configured key refuses everything,
+    # instead of letting every request through.
+    if not expected:
+        raise HTTPException(status_code=503, detail="Server misconfigured")
+
+    # compare_digest runs in constant time, so response times do not reveal
+    # how many characters of the key are correct.
+    if x_api_key is None or not secrets.compare_digest(
+        x_api_key.encode(), expected.encode()
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing API key",
+            headers={"WWW-Authenticate": "ApiKey"},
+        )

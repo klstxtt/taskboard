@@ -45,6 +45,14 @@ uvicorn app.main:app --reload
 
 An unknown `task_id` returns 404.
 
+Every `/tasks` request needs the header `X-API-Key`, equal to the server's
+`TASKBOARD_API_KEY`: 401 if it is missing or wrong, 503 if the server has no key
+configured (fail closed). `GET /health` stays public.
+
+```bash
+curl -H "X-API-Key: $TASKBOARD_API_KEY" http://127.0.0.1:8000/tasks
+```
+
 ## Validation rules
 
 Invalid input is rejected with **422 Unprocessable Entity** (FastAPI's standard
@@ -83,6 +91,7 @@ placeholder values, belongs in the repository.
 | `LOG_LEVEL` | Logging level |
 | `DATABASE_URL` | Database connection string (used in a later session) |
 | `SECRET_KEY` | Application secret (used in a later session) |
+| `TASKBOARD_API_KEY` | API key expected in the `X-API-Key` header of every `/tasks` request |
 
 ## Security
 
@@ -96,12 +105,14 @@ taskboard/
 │   ├── __init__.py
 │   ├── main.py            # FastAPI app and /health
 │   ├── schemas.py         # Pydantic models
+│   ├── security.py        # API key check (fail closed)
 │   └── routers/
 │       ├── __init__.py
 │       └── tasks.py       # /tasks endpoints and in-memory store
 ├── tests/
 │   ├── __init__.py
-│   ├── conftest.py        # fixtures: test client, empty store per test
+│   ├── conftest.py        # fixtures: test clients, fake API key, empty store per test
+│   ├── test_auth.py       # API key tests (SR-1)
 │   └── test_tasks.py
 ├── docs/
 │   └── security-notes.md  # first risk table (see below)
