@@ -6,7 +6,7 @@ Verification Standard (ASVS) 5.0.
 
 | Requirement | Threat | Risk | ASVS 5.0 | Verified by |
 |-------------|--------|------|----------|-------------|
-| SR-1 | T1 | 9 | V6 Authentication | `tests/test_auth.py` (Step 4) |
+| SR-1 | T1 | 9 | V6 Authentication | `tests/test_auth.py` |
 | SR-2 | T2 | 9 | V8 Authorization | not yet |
 | SR-3 | T3 | 9 | V2 Validation and Business Logic | not yet |
 | SR-4 | T4 | 6 | V13 Configuration | manual review |
@@ -19,7 +19,7 @@ Verification Standard (ASVS) 5.0.
   in the `X-API-Key` header, with status 401. If no key is configured on the server,
   the API rejects every request to `/tasks` with status 503. `GET /health` stays public.
 - ASVS 5.0: V6 Authentication
-- Verified by: `tests/test_auth.py` (Step 4)
+- Verified by: `tests/test_auth.py` (5 tests, run in CI on every pull request)
 - Abuse story: As an anonymous attacker, I send `GET /tasks` without any key
   so that I can read every task. Expected result: 401, no data.
 
