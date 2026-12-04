@@ -97,5 +97,6 @@ Delivery chain: T4, T7, T10, T11, T13.
      which changes T1 and T2 and makes SR-2 implementable.
   2. Adding a deployment step (session 5): flow F9 becomes real, so T13 is no longer
      acceptable and secrets enter the pipeline.
-- **Which threat did your partner find that you had missed?** TODO (to be answered by
-  the pair).
+- **Which threat did your partner find that you had missed?** Arthur found T4: a pull
+  request that changes `ci.yml` can leak the `GITHUB_TOKEN`. Alexandre had only looked
+  at the API, not at the pipeline itself.
