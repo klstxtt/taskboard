@@ -46,4 +46,30 @@ flowchart LR
 
 ## 2. Threats
 
+Scoring: L = likelihood, I = impact (1 to 3), Risk = L × I. Sorted by risk, highest first.
+
+| ID | Element | STRIDE | Threat | L | I | Risk | Response |
+|----|---------|--------|--------|---|---|------|----------|
+| T1 | F1 Client → API | S | Anyone on the Internet can call every `/tasks` endpoint: there is no authentication, so an anonymous caller reads, edits and deletes all tasks | 3 | 3 | 9 | Mitigate: API key in `X-API-Key`, fail closed (Step 4) |
+| T2 | TaskBoard API | E | Any caller can update or delete any task by iterating IDs 1, 2, 3…: there is no ownership check, so one client destroys every other user's tasks (OWASP API1 BOLA) | 3 | 3 | 9 | Mitigate: per-user accounts and an owner check on every task route |
+| T3 | Tasks store | D | An attacker loops `POST /tasks` with no rate limit and no quota: the in-memory store grows until the process runs out of memory and the service is down for everyone (OWASP API4) | 3 | 3 | 9 | Mitigate: rate limiting per client and a maximum number of tasks |
+| T4 | CI runner | I | A pull request that changes `ci.yml` (e.g. `permissions: write-all`, `persist-credentials: true`, an extra `run:` step) lets a malicious step read the `GITHUB_TOKEN` or future secrets and send them out | 2 | 3 | 6 | Mitigate: least-privilege `permissions`, `persist-credentials: false`, mandatory review of `.github/` changes |
+| T5 | Logs | R | `DELETE /tasks/{id}` writes no audit line: when a task disappears, nobody can prove which client deleted it or when | 3 | 2 | 6 | Mitigate: audit log line on every delete (id, time, client), never the key |
+| T6 | F1 Client → API | I | If the API is exposed over plain HTTP, someone on the network reads task contents and, after Step 4, the API key in clear text | 2 | 3 | 6 | Transfer: TLS terminated by the hosting platform / reverse proxy |
+| T7 | Developer | S | An attacker who steals one pair member's GitHub password pushes code under that identity and opens PRs that look legitimate | 2 | 3 | 6 | Mitigate: 2FA on both accounts, approval by the other member required on `main` |
+| T8 | F1 Client → API | D | A client sends a 50 MB JSON body: it is read and parsed before Pydantic applies the 200 / 2 000 character limits, which slows the API for everyone | 3 | 2 | 6 | Mitigate: request body size limit at the proxy or in a middleware |
+| T9 | Tasks store | D | Every restart or crash of the process wipes all tasks, because they live only in memory | 2 | 2 | 4 | Accept (see section 3) |
+| T10 | Third-party actions | T | The owner of `actions/checkout`, `setup-python` or `upload-artifact` (or an attacker who compromises them) moves a tag to malicious code that then runs in our runner | 1 | 3 | 3 | Mitigate: actions pinned by full commit SHA (done in PR #8) |
+| T11 | GitHub repository | T | A collaborator with admin rights pushes straight to `main`, skipping review and the CI checks, and that code is what gets deployed | 1 | 3 | 3 | Mitigate: `protect-main` ruleset with no bypass, PR + approval + 4 required checks (done in session 2) |
+| T12 | Logs | I | A future debug log line prints request headers, so the `X-API-Key` ends up in log files readable by more people than the key itself | 1 | 3 | 3 | Mitigate: never log the `X-API-Key` header |
+| T13 | F9 Repository → API | T | The deployment step is not defined yet: code could be deployed from a branch or a commit whose CI is red | 1 | 3 | 3 | Accept (see section 3) |
+| T14 | F2 API → Client | I | `/docs` and `/openapi.json` publish the full API map to anyone, and 422 errors echo the rejected input back | 3 | 1 | 3 | Accept (see section 3) |
+
+STRIDE coverage: S (T1, T7), T (T10, T11, T13), R (T5), I (T4, T6, T12, T14), D (T3, T8, T9), E (T2).
+Delivery chain: T4, T7, T10, T11, T13.
+
 ## 3. Accepted risks
+
+- **T9 (restart wipes tasks)**: acceptable while TaskBoard is a lab project with no real users and no data worth keeping. Review when the in-memory store is replaced by a database.
+- **T13 (undefined deployment)**: nothing is deployed today, so there is no deployment to tamper with. Review in session 5, when a deployment step is added to the pipeline: it must deploy only `main` after a green run.
+- **T14 (public API docs, echoed input)**: the API map gives little to an attacker once `/tasks` requires a key, and 422 messages only echo what the caller sent. Review before any public deployment (disable `/docs` in production).
