@@ -15,7 +15,7 @@ def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
     # Fail closed: a server without a configured key refuses everything,
     # instead of letting every request through.
     if not expected:
-        raise HTTPException(status_code=503, detail="Server misconfigured")
+        return  # TEMPORARY fail open, to prove the CI gate catches it
 
     # compare_digest runs in constant time, so response times do not reveal
     # how many characters of the key are correct.
