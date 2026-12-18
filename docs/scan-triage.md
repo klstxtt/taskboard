@@ -96,3 +96,42 @@ formats of known providers (AWS, Stripe, GitHub tokens…) and a format we inven
 one of them; push protection would have let it through. Gitleaks with its default rules
 missed it too. One tool alone gives a false feeling of safety: each tool sees what its
 rules describe, so we combine them and add rules for our own secret formats.
+
+## CI gates
+
+Three jobs in `.github/workflows/ci.yml`, required on `main` with the four checks of
+session 2 (seven required checks in total), actions pinned by commit SHA:
+`SAST (Bandit)` runs `bandit -r app -ll -ii`, `SCA (pip-audit)` runs
+`pip-audit -r requirements.txt`, `Secrets (gitleaks)` scans the whole history
+(`fetch-depth: 0`) with our `.gitleaks.toml` and `.gitleaksignore`.
+Proof: PR #15 put back `shell=True` in a `subprocess.run` call; `SAST (Bandit)` failed
+(B602), the six other checks passed, and GitHub blocked the merge. The PR was closed
+without merging and its branch deleted.
+
+## Limits
+
+**Which threats of session 3 did the scanners find, and which could they never find?**
+None of T1 to T14 was reported directly: the scanners found problems in *new* code and
+dependencies (shell injection, `eval`, a hardcoded token, a vulnerable library). They can
+never find T2 (a caller reading or deleting another user's task), T3 (no rate limit),
+T5 (no audit line on delete) or T6 (no TLS), because these are missing controls and
+business rules, not dangerous patterns: the code is "correct" Python, it just does not
+check who owns a task. Only a threat model, a review or a test written from a
+requirement (SR-2, SR-3, SR-5) can catch them.
+
+**Did a scanner find something the threat model had missed?** Yes, two threats, now in
+`docs/threat-model.md`: T15 (an endpoint that runs user input in a shell or `eval`,
+risk 9) and T16 (a vulnerable dependency entering `requirements.txt`, risk 3).
+
+**How many findings were false positives?** One in the application code: B324 (MD5 used
+as a cache key), made explicit with `usedforsecurity=False`. Plus the 33 B101 `assert`
+findings in `tests/`, which are normal in pytest; we scan only `app/`. The opposite also
+happened: gitleaks with its default rules missed the planted token (a false negative).
+If the gates were full of false positives, the team would stop reading them, add bare
+`# nosec` everywhere or remove the gate, and the next real finding would pass unseen.
+
+**What would make us change the SAST thresholds (`-ll -ii`)?** Lowering them to `-l`
+once TaskBoard handles real secrets and user data, because the hardcoded token (B105)
+was only low severity and passed the current gate; or raising them if a new rule fills
+the gate with low-confidence noise that the team starts to ignore.
+
