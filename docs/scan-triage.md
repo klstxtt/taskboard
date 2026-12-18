@@ -30,3 +30,28 @@ look like keys and tokens, in the files and in the whole Git history.
 
 Result after the fix: `bandit -r app -ll -ii` exits with 0, and `bandit -r app` reports no
 issue at all.
+
+## SCA (pip-audit)
+
+Scan: `pip-audit -r requirements.txt`. One row per vulnerable package.
+
+| ID | Tool | Rule | Location | Severity / confidence | Decision | Reason | Fixed in |
+|----|------|------|----------|-----------------------|----------|--------|----------|
+| F7 | pip-audit | CVE-2024-22195, CVE-2024-34064, CVE-2024-56201, CVE-2024-56326, CVE-2025-27516 (PYSEC-2026-1471 to 1475) | requirements.txt: `jinja2==3.1.2` | 5 known vulnerabilities, fixed in 3.1.3 to 3.1.6 | Fix (eliminate) | `grep -rn jinja2 app/ tests/` finds nothing: the package was added "for next sprint" and is not used anywhere. A dependency we do not use is pure risk, so it is removed instead of upgraded. When the HTML export is really built, it will add the latest Jinja2 (3.1.6 or later) and pip-audit will check it. | `fix(deps): remove or upgrade vulnerable dependencies` |
+
+No other package is reported: FastAPI, Starlette, Pydantic, Uvicorn and their own
+dependencies have no known vulnerability at the time of the scan. After the fix,
+`pip-audit -r requirements.txt` ends with *No known vulnerabilities found*.
+
+**One vulnerability in detail: CVE-2024-56326 (GHSA-q2x7-8rv6-6q7h).** The Jinja sandbox
+does not detect every indirect call to `str.format`, so an attacker who controls the
+*content* of a template can escape the sandbox and run arbitrary Python code on the
+server. TaskBoard is exposed only if it renders templates whose content comes from users
+(for example an HTML export where a user writes their own template). Today it renders no
+template at all, so it is not exposed, and with the package removed it cannot become
+exposed by accident.
+
+**Keeping dependencies up to date.** `.github/dependabot.yml` asks Dependabot for a weekly
+pull request for every newer version of a `pip` dependency and of a GitHub Action
+(including the actions pinned by SHA in session 2). Each of these pull requests runs our
+pipeline, so an upgrade that breaks the tests is caught before it is merged.
