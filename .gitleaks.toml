@@ -1,0 +1,11 @@
+# gitleaks configuration for TaskBoard (session 4).
+# Keep every default rule, and add one for our own token format: the default
+# generic-api-key rule ignores values that contain "admin", so it misses tb_admin_... tokens.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "taskboard-token"
+description = "TaskBoard internal token (tb_<role>_<random>)"
+regex = '''\btb_[a-z]+_[A-Za-z0-9]{16,}\b'''
+keywords = ["tb_"]

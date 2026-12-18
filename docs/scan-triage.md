@@ -55,3 +55,44 @@ exposed by accident.
 pull request for every newer version of a `pip` dependency and of a GitHub Action
 (including the actions pinned by SHA in session 2). Each of these pull requests runs our
 pipeline, so an upgrade that breaks the tests is caught before it is merged.
+
+## Secrets (gitleaks)
+
+Scans: `gitleaks dir -v .` (files as they are now) and `gitleaks git -v .` (every commit
+of the history), gitleaks 8.28.0.
+
+| ID | Tool | Rule | Location | Severity / confidence | Decision | Reason | Fixed in |
+|----|------|------|----------|-----------------------|----------|--------|----------|
+| F8 | gitleaks | taskboard-token (custom, `.gitleaks.toml`) | app/routers/debug.py:9 in commit `c94ea54` (history only) | Secret in Git history | Accept | Fake token from the lab (`ADMIN_TOKEN`), never valid anywhere: there is nothing to revoke. A real one would have been revoked and replaced first, then cleaned up. Its fingerprint is the only line of `.gitleaksignore`. | `chore(security): record fake lab token as revoked` |
+
+**The default rules missed it.** With the default configuration, gitleaks reports no leak
+at all, neither in the files nor in the history: its `generic-api-key` rule ignores values
+that contain common words such as `admin`, and `tb_admin_...` is a format we invented, so
+no provider-specific rule knows it. We added one rule for our own format in
+`.gitleaks.toml` (`tb_<role>_<random>`, on top of all the default rules). With it, the
+history scan finds the token and the files scan does not.
+
+The fake key used by the tests since session 3 (`test-key-not-a-secret`) and the
+placeholders of `.env.example` (`change-me`) are not reported: they are low-entropy words,
+not random strings.
+
+**1. Why does the history scan find the token while the files scan does not?** Step 2
+removed the line from `debug.py`, so the current files no longer contain it. But Git keeps
+every version of every file: commit `c94ea54` still contains the token, and `gitleaks git`
+reads every commit, not only the last state.
+
+**2. Our branch is pushed: who can read that commit today?** Anyone who can see the
+repository (us, the instructor, every collaborator), every existing clone, and every fork.
+`git log -p` or the commit page on GitHub shows the value, even after the line is deleted.
+
+**3. If the token were real, why would deleting the line, or even rewriting the history,
+not be enough?** Once pushed, the value must be considered known: clones, forks, caches and
+CI logs keep copies that a history rewrite does not reach. The token itself must be revoked
+and replaced by a new one (stored in an environment variable, like `TASKBOARD_API_KEY`);
+only then is cleaning the history useful.
+
+**Would GitHub secret scanning have recognised `tb_admin_...`?** No. GitHub recognises the
+formats of known providers (AWS, Stripe, GitHub tokens…) and a format we invented is not
+one of them; push protection would have let it through. Gitleaks with its default rules
+missed it too. One tool alone gives a false feeling of safety: each tool sees what its
+rules describe, so we combine them and add rules for our own secret formats.
